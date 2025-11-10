@@ -192,19 +192,27 @@ def _resolve_workspace_root(path: str) -> str:
         Git repo root if inside git repo, otherwise the original path
     """
     try:
+        # Normalize the path to handle Windows backslashes and ensure it's absolute
+        normalized_path = os.path.abspath(os.path.normpath(path))
+        
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            cwd=path,
+            cwd=normalized_path,
             capture_output=True,
             text=True,
             check=False,
+            timeout=10,  # Add timeout to prevent hangs
         )
         if result.returncode == 0:
-            return result.stdout.strip()
-    except Exception:
-        pass
+            # Git on Windows returns forward slashes, normalize to OS-native format
+            git_path = result.stdout.strip()
+            return os.path.normpath(git_path)
+    except subprocess.TimeoutExpired:
+        logger.warning(f"Git command timed out for path: {path}")
+    except Exception as e:
+        logger.debug(f"Git detection failed for {path}: {e}")
     
-    return os.path.abspath(path)
+    return os.path.abspath(os.path.normpath(path))
 
 
 # Register quickstart resource
@@ -231,20 +239,41 @@ async def set_context(workspace_root: str) -> str:
     Returns:
         Confirmation message with resolved paths
     """
+    # Validate and normalize the input path first
+    try:
+        normalized_input = os.path.abspath(os.path.normpath(workspace_root))
+        if not os.path.exists(normalized_input):
+            return (
+                f"Error: Path does not exist.\n"
+                f"  Provided path: {workspace_root}\n"
+                f"  Normalized path: {normalized_input}\n"
+                f"  Please ensure the path is correct."
+            )
+        if not os.path.isdir(normalized_input):
+            return (
+                f"Error: Path is not a directory.\n"
+                f"  Provided path: {workspace_root}\n"
+                f"  Please provide a directory path."
+            )
+    except Exception as e:
+        logger.error(f"Path validation failed for {workspace_root}: {e}")
+        return (
+            f"Error: Invalid path.\n"
+            f"  Provided path: {workspace_root}\n"
+            f"  Error: {str(e)}"
+        )
+    
     # Resolve to git repo root if possible (run in thread to avoid blocking event loop)
     try:
         resolved_root = await asyncio.wait_for(
             asyncio.to_thread(_resolve_workspace_root, workspace_root),
-            timeout=5.0,  # Longer timeout to handle slow git operations
+            timeout=15.0,  # Increased timeout to handle slow git operations on Windows
         )
     except asyncio.TimeoutError:
-        logger.error(f"Git detection timed out after 5s for: {workspace_root}")
-        return (
-            f"Error: Git repository detection timed out.\n"
-            f"  Provided path: {workspace_root}\n"
-            f"  This may indicate a slow filesystem or git configuration issue.\n"
-            f"  Please ensure the path is correct and git is responsive."
-        )
+        logger.error(f"Git detection timed out after 15s for: {workspace_root}")
+        # Fall back to using the normalized path instead of failing
+        resolved_root = normalized_input
+        logger.info(f"Using normalized path as fallback: {resolved_root}")
     
     # Always set working directory and context flag
     os.environ["BEADS_WORKING_DIR"] = resolved_root

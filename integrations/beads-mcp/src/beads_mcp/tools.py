@@ -69,19 +69,28 @@ def _resolve_workspace_root(path: str) -> str:
         Git repo root if inside git repo, otherwise the original path
     """
     try:
+        # Normalize the path to handle Windows backslashes and ensure it's absolute
+        normalized_path = os.path.abspath(os.path.normpath(path))
+        
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            cwd=path,
+            cwd=normalized_path,
             capture_output=True,
             text=True,
             check=False,
+            timeout=10,  # Add timeout to prevent hangs
         )
         if result.returncode == 0:
-            return result.stdout.strip()
+            # Git on Windows returns forward slashes, normalize to OS-native format
+            git_path = result.stdout.strip()
+            return os.path.normpath(git_path)
+    except subprocess.TimeoutExpired:
+        # Log timeout but don't fail - fall back to original path
+        pass
     except Exception:
         pass
     
-    return os.path.abspath(path)
+    return os.path.abspath(os.path.normpath(path))
 
 
 @lru_cache(maxsize=128)
