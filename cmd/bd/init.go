@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -166,6 +167,9 @@ bd.db
 !*.jsonl
 !metadata.json
 !config.json
+
+# Keep git hooks (shareable across team)
+!hooks/
 `
 			if err := os.WriteFile(gitignorePath, []byte(gitignoreContent), 0600); err != nil {
 				fmt.Fprintf(os.Stderr, "Warning: failed to create .gitignore: %v\n", err)
@@ -336,9 +340,25 @@ func init() {
 }
 
 // hooksInstalled checks if bd git hooks are installed
+// Checks both .beads/hooks/ (new shareable location) and .git/hooks/ (legacy)
 func hooksInstalled() bool {
-	preCommit := filepath.Join(".git", "hooks", "pre-commit")
-	postMerge := filepath.Join(".git", "hooks", "post-merge")
+	// Check new shareable location first (.beads/hooks/)
+	if hooksInstalledInDir(filepath.Join(".beads", "hooks")) {
+		return true
+	}
+	
+	// Check legacy location (.git/hooks/)
+	if hooksInstalledInDir(filepath.Join(".git", "hooks")) {
+		return true
+	}
+	
+	return false
+}
+
+// hooksInstalledInDir checks if bd hooks are installed in a specific directory
+func hooksInstalledInDir(hooksDir string) bool {
+	preCommit := filepath.Join(hooksDir, "pre-commit")
+	postMerge := filepath.Join(hooksDir, "post-merge")
 	
 	// Check if both hooks exist
 	_, err1 := os.Stat(preCommit)
@@ -365,8 +385,11 @@ func hooksInstalled() bool {
 }
 
 // installGitHooks installs git hooks inline (no external dependencies)
+// New installations use .beads/hooks/ (shareable via git) with core.hooksPath
+// Existing .git/hooks/ installations continue to work (backward compatibility)
 func installGitHooks() error {
-	hooksDir := filepath.Join(".git", "hooks")
+	// Use .beads/hooks/ for new installations (shareable via git)
+	hooksDir := filepath.Join(".beads", "hooks")
 	
 	// Ensure hooks directory exists
 	if err := os.MkdirAll(hooksDir, 0750); err != nil {
@@ -450,35 +473,23 @@ fi
 exit 0
 `
 	
-	// Backup existing hooks if present
-	for _, hookPath := range []string{preCommitPath, postMergePath} {
-		if _, err := os.Stat(hookPath); err == nil {
-			// Read existing hook to check if it's already a bd hook
-			// #nosec G304 - controlled path from git directory
-			content, err := os.ReadFile(hookPath)
-			if err == nil && strings.Contains(string(content), "bd (beads)") {
-				// Already a bd hook, skip backup
-				continue
-			}
-			
-			// Backup non-bd hook
-			backup := hookPath + ".backup"
-			if err := os.Rename(hookPath, backup); err != nil {
-				return fmt.Errorf("failed to backup existing hook: %w", err)
-			}
-		}
-	}
-	
-	// Write pre-commit hook (executable scripts need 0700)
+	// Write pre-commit hook (executable scripts need 0755)
 	// #nosec G306 - git hooks must be executable
-	if err := os.WriteFile(preCommitPath, []byte(preCommitContent), 0700); err != nil {
+	if err := os.WriteFile(preCommitPath, []byte(preCommitContent), 0755); err != nil {
 		return fmt.Errorf("failed to write pre-commit hook: %w", err)
 	}
 	
-	// Write post-merge hook (executable scripts need 0700)
+	// Write post-merge hook (executable scripts need 0755)
 	// #nosec G306 - git hooks must be executable
-	if err := os.WriteFile(postMergePath, []byte(postMergeContent), 0700); err != nil {
+	if err := os.WriteFile(postMergePath, []byte(postMergeContent), 0755); err != nil {
 		return fmt.Errorf("failed to write post-merge hook: %w", err)
+	}
+	
+	// Configure git to use .beads/hooks/ directory
+	// This makes hooks shareable via git (solves GH #229)
+	cmd := exec.Command("git", "config", "core.hooksPath", ".beads/hooks")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to configure core.hooksPath: %w (output: %s)", err, string(output))
 	}
 	
 	return nil

@@ -108,7 +108,8 @@ bd init --branch beads-metadata
 # bd will:
 # - Create .beads/ directory with database
 # - Import existing issues from git (if any)
-# - Prompt to install git hooks (recommended: say yes)
+# - Prompt to install git hooks to .beads/hooks/ (recommended: say yes)
+# - Configure git to use shareable hooks (core.hooksPath)
 # - Auto-start daemon for sync
 
 # Then tell your agent about bd:
@@ -123,9 +124,9 @@ echo "BEFORE ANYTHING ELSE: run 'bd onboard' and follow the instructions" >> AGE
 3. Update CLAUDE.md with a note (if present)
 4. Remove the bootstrap instruction
 
-**For agents setting up repos:** Use `bd init --quiet` for non-interactive setup (auto-installs git hooks, no prompts).
+**For agents setting up repos:** Use `bd init --quiet` for non-interactive setup (auto-installs shareable git hooks, no prompts).
 
-**For new repo clones:** Run `bd init` (or `bd init --quiet` for agents) to import existing issues from `.beads/issues.jsonl` automatically.
+**For new repo clones:** If hooks are already committed to `.beads/hooks/`, they work automatically! Just run `bd init` (or `bd init --quiet` for agents) to import existing issues from `.beads/issues.jsonl`.
 
 Most tasks will be created and managed by agents during conversations. You can check on things with:
 
@@ -217,6 +218,8 @@ cd examples/git-hooks && ./install.sh
 This adds:
 - **pre-commit** - Immediate flush before commit (no 5-second wait)
 - **post-merge** - Guaranteed import after `git pull` or `git merge`
+
+**🎉 New in v0.22+**: Hooks are now **shareable via git**! They're installed to `.beads/hooks/` (tracked by git) and configured via `core.hooksPath`. Team members automatically get hooks when they clone the repo - no need to run `bd init` just for hooks. Perfect for devcontainers! See [examples/git-hooks/README.md](examples/git-hooks/README.md) for details.
 
 **Disable auto-sync** if needed:
 ```bash

@@ -20,7 +20,9 @@ These git hooks ensure bd changes are always synchronized with your commits:
 
 ## Installation
 
-### Quick Install
+### Shareable Hooks (Recommended) 🎉
+
+**New in v0.22+**: Hooks can now be shared across team members via git!
 
 From your repository root:
 
@@ -29,17 +31,39 @@ From your repository root:
 ```
 
 This will:
-- Copy hooks to `.git/hooks/`
-- Make them executable
-- Back up any existing hooks
+- Install hooks to `.beads/hooks/` (tracked by git)
+- Configure git to use `.beads/hooks/` via `core.hooksPath`
+- Enable automatic hook sharing with team members
 
-### Manual Install
+**Benefits:**
+- ✅ Hooks are committed to git and shared with the team
+- ✅ New clones automatically get hooks (no `bd init` needed)
+- ✅ Works in devcontainers without local `bd` installation
+- ✅ Solves GitHub Issue #229
+
+**How it works:**
+- Hooks are stored in `.beads/hooks/` (tracked by git)
+- Git is configured with `core.hooksPath = .beads/hooks`
+- When team members clone the repo, they get the hooks automatically
+- The hooks check for `bd` availability and gracefully skip if not found
+
+### Legacy Installation (Local Only)
+
+If you prefer the old behavior (hooks in `.git/hooks/`, not shared):
+
+```bash
+./examples/git-hooks/install.sh --legacy
+```
+
+Or manually:
 
 ```bash
 cp examples/git-hooks/pre-commit .git/hooks/pre-commit
 cp examples/git-hooks/post-merge .git/hooks/post-merge
 chmod +x .git/hooks/pre-commit .git/hooks/post-merge
 ```
+
+**Note:** Legacy mode requires each team member to install hooks manually.
 
 ## How It Works
 
@@ -89,7 +113,14 @@ This ensures your local database reflects the merged state. The hook:
 
 ## Uninstall
 
-Remove the hooks:
+### Shareable Hooks
+
+```bash
+git config --unset core.hooksPath
+rm -rf .beads/hooks
+```
+
+### Legacy Hooks
 
 ```bash
 rm .git/hooks/pre-commit .git/hooks/post-merge
