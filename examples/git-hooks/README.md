@@ -87,6 +87,27 @@ This ensures your local database reflects the merged state. The hook:
 ✅ Fast and silent operation  
 ✅ Optional - manual `bd sync` still works  
 
+## PR Mode
+
+When contributing to upstream projects via pull requests, you may want to prevent your personal beads planning from being included in the PR. Enable **PR mode** to disable automatic JSONL staging/import:
+
+```bash
+# Option 1: Environment variable (temporary)
+export BEADS_PR_MODE=1
+
+# Option 2: Configuration (persistent)
+bd config set pr_mode true
+```
+
+When PR mode is enabled, the hooks will skip JSONL operations and display informative messages:
+
+```
+ℹ️  bd: PR mode enabled (BEADS_PR_MODE), skipping JSONL auto-staging
+   Your local beads changes will not be committed.
+```
+
+See [PR_WORKFLOW.md](../../PR_WORKFLOW.md) for complete documentation on using beads with pull requests.
+
 ## Uninstall
 
 Remove the hooks:

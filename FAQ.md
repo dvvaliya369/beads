@@ -221,6 +221,59 @@ bd sync      # Explicit sync command for manual control
 
 The auto-import check is fast (<5ms) and only imports when the JSONL file is newer than the database. If you want guaranteed immediate sync without waiting for the next command, use the git hooks (see `examples/git-hooks/`).
 
+### How do I use beads when contributing PRs to upstream projects?
+
+**Use PR mode** to prevent your personal beads planning from being included in pull requests.
+
+**The problem:** When you fork a project and use beads for local planning, git hooks automatically stage `.beads/issues.jsonl`, which means your personal notes get included in PRs to upstream.
+
+**The solution:** Enable PR mode before working on your PR:
+
+```bash
+# Option 1: Environment variable (temporary, recommended for one-time PRs)
+export BEADS_PR_MODE=1
+
+# Option 2: Configuration (persistent, recommended for long-term forks)
+bd config set pr_mode true
+```
+
+**What PR mode does:**
+- ✅ Disables automatic JSONL staging in pre-commit hook
+- ✅ Disables automatic JSONL import in post-merge hook
+- ✅ Disables automatic JSONL export in pre-push hook
+- ✅ Shows informative messages when hooks are skipped
+- ✅ Lets you use beads locally without polluting PRs
+
+**Example workflow:**
+```bash
+# Fork and clone upstream project
+git clone https://github.com/you/upstream-fork
+cd upstream-fork
+
+# Initialize beads for local planning
+bd init
+
+# Enable PR mode
+export BEADS_PR_MODE=1
+
+# Use beads for your planning
+bd create "Research auth implementation" -p 2
+bd create "Add OAuth support" -p 1
+
+# Work on your changes
+git checkout -b add-oauth
+# ... make changes ...
+
+# Commit and push (no beads data included!)
+git add src/
+git commit -m "Add OAuth authentication"
+git push origin add-oauth
+
+# Create PR - your personal beads planning stays private ✓
+```
+
+**See [PR_WORKFLOW.md](PR_WORKFLOW.md) for complete documentation.**
+
 ### Can I track issues for multiple projects?
 
 **Yes! Each project is completely isolated.** bd uses project-local databases:

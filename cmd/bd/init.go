@@ -382,6 +382,9 @@ func installGitHooks() error {
 # This hook ensures that any pending bd issue changes are flushed to
 # .beads/issues.jsonl before the commit is created, preventing the
 # race condition where daemon auto-flush fires after the commit.
+#
+# PR Mode: Set BEADS_PR_MODE=1 or run 'bd config set pr_mode true' to disable
+# automatic JSONL staging when contributing to upstream projects.
 
 # Check if bd is available
 if ! command -v bd >/dev/null 2>&1; then
@@ -393,6 +396,24 @@ fi
 if [ ! -d .beads ]; then
     # Not a bd workspace, nothing to do
     exit 0
+fi
+
+# Check for PR mode (environment variable takes precedence)
+if [ "$BEADS_PR_MODE" = "1" ] || [ "$BEADS_PR_MODE" = "true" ]; then
+    echo "ℹ️  bd: PR mode enabled (BEADS_PR_MODE), skipping JSONL auto-staging" >&2
+    echo "   Your local beads changes will not be committed." >&2
+    exit 0
+fi
+
+# Check for PR mode in config (if environment variable not set)
+if bd config get pr_mode >/dev/null 2>&1; then
+    PR_MODE_CONFIG=$(bd config get pr_mode 2>/dev/null)
+    if [ "$PR_MODE_CONFIG" = "true" ] || [ "$PR_MODE_CONFIG" = "1" ]; then
+        echo "ℹ️  bd: PR mode enabled (config), skipping JSONL auto-staging" >&2
+        echo "   Your local beads changes will not be committed." >&2
+        echo "   To disable: bd config unset pr_mode" >&2
+        exit 0
+    fi
 fi
 
 # Flush pending changes to JSONL
@@ -420,6 +441,9 @@ exit 0
 #
 # This hook imports updated issues from .beads/issues.jsonl after a
 # git pull or merge, ensuring the database stays in sync with git.
+#
+# PR Mode: Set BEADS_PR_MODE=1 or run 'bd config set pr_mode true' to disable
+# automatic JSONL import when contributing to upstream projects.
 
 # Check if bd is available
 if ! command -v bd >/dev/null 2>&1; then
@@ -436,6 +460,23 @@ fi
 # Check if issues.jsonl exists and was updated
 if [ ! -f .beads/issues.jsonl ]; then
     exit 0
+fi
+
+# Check for PR mode (environment variable takes precedence)
+if [ "$BEADS_PR_MODE" = "1" ] || [ "$BEADS_PR_MODE" = "true" ]; then
+    echo "ℹ️  bd: PR mode enabled (BEADS_PR_MODE), skipping JSONL auto-import" >&2
+    echo "   Upstream beads changes will not be imported to your local database." >&2
+    exit 0
+fi
+
+# Check for PR mode in config (if environment variable not set)
+if bd config get pr_mode >/dev/null 2>&1; then
+    PR_MODE_CONFIG=$(bd config get pr_mode 2>/dev/null)
+    if [ "$PR_MODE_CONFIG" = "true" ] || [ "$PR_MODE_CONFIG" = "1" ]; then
+        echo "ℹ️  bd: PR mode enabled (config), skipping JSONL auto-import" >&2
+        echo "   Upstream beads changes will not be imported to your local database." >&2
+        exit 0
+    fi
 fi
 
 # Import the updated JSONL

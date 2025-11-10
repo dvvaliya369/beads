@@ -602,6 +602,7 @@ For advanced usage, see:
 - **[README.md](README.md)** - You are here! Core features and quick start
 - **[INSTALLING.md](INSTALLING.md)** - Complete installation guide for all platforms
 - **[QUICKSTART.md](QUICKSTART.md)** - Interactive tutorial (`bd quickstart`)
+- **[PR_WORKFLOW.md](PR_WORKFLOW.md)** - Using beads when contributing PRs to upstream projects
 - **[FAQ.md](FAQ.md)** - Frequently asked questions
 - **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - Common issues and solutions
 - **[ADVANCED.md](ADVANCED.md)** - Advanced features and use cases

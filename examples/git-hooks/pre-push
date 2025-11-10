@@ -6,6 +6,9 @@
 # preventing the problem where database changes are committed without
 # corresponding JSONL updates.
 #
+# PR Mode: Set BEADS_PR_MODE=1 or run 'bd config set pr_mode true' to disable
+# automatic JSONL export when contributing to upstream projects.
+#
 # Installation:
 #   cp examples/git-hooks/pre-push .git/hooks/pre-push
 #   chmod +x .git/hooks/pre-push
@@ -23,6 +26,23 @@ fi
 if [ ! -d .beads ]; then
     # Not a bd workspace, nothing to do
     exit 0
+fi
+
+# Check for PR mode (environment variable takes precedence)
+if [ "$BEADS_PR_MODE" = "1" ] || [ "$BEADS_PR_MODE" = "true" ]; then
+    echo "ℹ️  bd: PR mode enabled (BEADS_PR_MODE), skipping JSONL auto-export" >&2
+    echo "   Your local beads changes will not be pushed." >&2
+    exit 0
+fi
+
+# Check for PR mode in config (if environment variable not set)
+if bd config get pr_mode >/dev/null 2>&1; then
+    PR_MODE_CONFIG=$(bd config get pr_mode 2>/dev/null)
+    if [ "$PR_MODE_CONFIG" = "true" ] || [ "$PR_MODE_CONFIG" = "1" ]; then
+        echo "ℹ️  bd: PR mode enabled (config), skipping JSONL auto-export" >&2
+        echo "   Your local beads changes will not be pushed." >&2
+        exit 0
+    fi
 fi
 
 # Check if database is newer than JSONL
