@@ -107,6 +107,10 @@ brews:
     homepage: https://github.com/steveyegge/beads
     description: "AI-supervised issue tracker for coding workflows"
     license: MIT
+    # Ensure CGO is disabled when building from source
+    # This is required because we use github.com/ncruces/go-sqlite3 (CGO-free)
+    extra_install: |
+      ENV["CGO_ENABLED"] = "0"
     test: |
       system "#{bin}/bd", "version"
     install: |

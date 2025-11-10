@@ -14,6 +14,7 @@ class Bd < Formula
       sha256 "b6cc0b2986aef937df32e4e78e5228abf79f7de848d26e4da1922f3435572793"
 
       def install
+        ENV["CGO_ENABLED"] = "0"
         bin.install "bd"
       end
     end
@@ -22,6 +23,7 @@ class Bd < Formula
       sha256 "054d6cc92af67e57a9d6ef434e1b8a61fde3d6a7502c74fba3446e1088a208ba"
 
       def install
+        ENV["CGO_ENABLED"] = "0"
         bin.install "bd"
       end
     end
@@ -32,6 +34,7 @@ class Bd < Formula
       url "https://github.com/steveyegge/beads/releases/download/v0.21.5/beads_0.21.5_linux_amd64.tar.gz"
       sha256 "39682a1118ada8d771528ff1c825ce50ea536e37805595700c68379dde9ba93e"
       def install
+        ENV["CGO_ENABLED"] = "0"
         bin.install "bd"
       end
     end
@@ -39,6 +42,7 @@ class Bd < Formula
       url "https://github.com/steveyegge/beads/releases/download/v0.21.5/beads_0.21.5_linux_arm64.tar.gz"
       sha256 "416545ee905ed7533d976cf6537b7546cde18fb339a69e37423a5c7fb4fcffbe"
       def install
+        ENV["CGO_ENABLED"] = "0"
         bin.install "bd"
       end
     end

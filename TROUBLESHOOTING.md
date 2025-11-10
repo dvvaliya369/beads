@@ -78,6 +78,43 @@ sudo mv bd /usr/local/bin/
 
 If you installed via Homebrew, this shouldn't be necessary as the formula already enables CGO. If you're still seeing crashes with the Homebrew version, please [file an issue](https://github.com/steveyegge/beads/issues).
 
+### Homebrew build fails with `gcc_libinit.c` errors on Linux (Fedora, etc.)
+
+**Issue:** When installing via Homebrew on some Linux distributions (e.g., Fedora Bluefin), the build may fail with CGO compilation errors:
+
+```
+gcc_libinit.c:23:43: error: excess elements in scalar initializer [-Werror]
+   23 | static pthread_cond_t runtime_init_cond = PTHREAD_COND_INITIALIZER;
+```
+
+This occurs when Homebrew falls back to building from source and CGO is enabled by default, but the project uses a CGO-free SQLite driver (`github.com/ncruces/go-sqlite3`) that requires `CGO_ENABLED=0`.
+
+**Workaround (for users experiencing this now):**
+
+Option 1: Build manually with CGO disabled:
+```bash
+# Clone the repository
+git clone https://github.com/steveyegge/beads
+cd beads
+
+# Build with CGO disabled
+CGO_ENABLED=0 go build -ldflags="-s -w -X main.Version=$(git describe --tags --always)" -o bd ./cmd/bd
+
+# Install to your PATH
+sudo mv bd /usr/local/bin/
+# Or for user-local install:
+mkdir -p ~/.local/bin
+mv bd ~/.local/bin/
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Option 2: Use the install script (downloads pre-built binary):
+```bash
+curl -sSL https://raw.githubusercontent.com/steveyegge/beads/main/scripts/install.sh | bash
+```
+
+**Status:** This issue is fixed in the repository. The next release (v0.21.6+) will include the fix in the Homebrew formula. If you're still experiencing this issue after the next release, please [file an issue](https://github.com/steveyegge/beads/issues).
+
 ## Database Issues
 
 ### `database is locked`
