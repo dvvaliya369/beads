@@ -650,6 +650,9 @@ func (s *SQLiteStorage) DetectCycles(ctx context.Context) ([][]*types.Issue, err
 // Helper function to scan issues from rows
 func (s *SQLiteStorage) scanIssues(ctx context.Context, rows *sql.Rows) ([]*types.Issue, error) {
 	var issues []*types.Issue
+	var issueIDs []string
+
+	// First pass: scan all issues and collect IDs
 	for rows.Next() {
 		var issue types.Issue
 		var contentHash sql.NullString
@@ -685,14 +688,23 @@ func (s *SQLiteStorage) scanIssues(ctx context.Context, rows *sql.Rows) ([]*type
 			issue.ExternalRef = &externalRef.String
 		}
 
-		// Fetch labels for this issue
-		labels, err := s.GetLabels(ctx, issue.ID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get labels for issue %s: %w", issue.ID, err)
-		}
-		issue.Labels = labels
-
 		issues = append(issues, &issue)
+		issueIDs = append(issueIDs, issue.ID)
+	}
+
+	// Batch fetch all labels in a single query
+	labelMap, err := s.getLabelsForIssues(ctx, issueIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get labels for issues: %w", err)
+	}
+
+	// Second pass: assign labels to issues
+	for _, issue := range issues {
+		if labels, ok := labelMap[issue.ID]; ok {
+			issue.Labels = labels
+		} else {
+			issue.Labels = []string{} // Ensure non-nil slice for issues without labels
+		}
 	}
 
 	return issues, nil
@@ -701,6 +713,9 @@ func (s *SQLiteStorage) scanIssues(ctx context.Context, rows *sql.Rows) ([]*type
 // Helper function to scan issues with dependency type from rows
 func (s *SQLiteStorage) scanIssuesWithDependencyType(ctx context.Context, rows *sql.Rows) ([]*types.IssueWithDependencyMetadata, error) {
 	var results []*types.IssueWithDependencyMetadata
+	var issueIDs []string
+
+	// First pass: scan all issues and collect IDs
 	for rows.Next() {
 		var issue types.Issue
 		var contentHash sql.NullString
@@ -738,18 +753,27 @@ func (s *SQLiteStorage) scanIssuesWithDependencyType(ctx context.Context, rows *
 			issue.ExternalRef = &externalRef.String
 		}
 
-		// Fetch labels for this issue
-		labels, err := s.GetLabels(ctx, issue.ID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get labels for issue %s: %w", issue.ID, err)
-		}
-		issue.Labels = labels
-
 		result := &types.IssueWithDependencyMetadata{
 			Issue:          issue,
 			DependencyType: depType,
 		}
 		results = append(results, result)
+		issueIDs = append(issueIDs, issue.ID)
+	}
+
+	// Batch fetch all labels in a single query
+	labelMap, err := s.getLabelsForIssues(ctx, issueIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get labels for issues: %w", err)
+	}
+
+	// Second pass: assign labels to issues
+	for _, result := range results {
+		if labels, ok := labelMap[result.Issue.ID]; ok {
+			result.Issue.Labels = labels
+		} else {
+			result.Issue.Labels = []string{} // Ensure non-nil slice for issues without labels
+		}
 	}
 
 	return results, nil

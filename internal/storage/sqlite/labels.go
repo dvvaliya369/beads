@@ -93,6 +93,64 @@ func (s *SQLiteStorage) GetLabels(ctx context.Context, issueID string) ([]string
 	return labels, nil
 }
 
+// getLabelsForIssues returns labels for multiple issues in a single query.
+// This is an internal helper to avoid N+1 query problems when scanning multiple issues.
+// Returns a map of issue_id -> []labels.
+func (s *SQLiteStorage) getLabelsForIssues(ctx context.Context, issueIDs []string) (map[string][]string, error) {
+	if len(issueIDs) == 0 {
+		return make(map[string][]string), nil
+	}
+
+	// Build placeholders for IN clause
+	placeholders := make([]string, len(issueIDs))
+	args := make([]interface{}, len(issueIDs))
+	for i, id := range issueIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+
+	query := fmt.Sprintf(`
+		SELECT issue_id, label 
+		FROM labels 
+		WHERE issue_id IN (%s)
+		ORDER BY issue_id, label
+	`, joinStrings(placeholders, ","))
+
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get labels for issues: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	// Build map of issue_id -> labels
+	labelMap := make(map[string][]string)
+	for rows.Next() {
+		var issueID, label string
+		if err := rows.Scan(&issueID, &label); err != nil {
+			return nil, fmt.Errorf("failed to scan label: %w", err)
+		}
+		labelMap[issueID] = append(labelMap[issueID], label)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating labels: %w", err)
+	}
+
+	return labelMap, nil
+}
+
+// joinStrings is a helper to join strings with a separator
+func joinStrings(strs []string, sep string) string {
+	if len(strs) == 0 {
+		return ""
+	}
+	result := strs[0]
+	for i := 1; i < len(strs); i++ {
+		result += sep + strs[i]
+	}
+	return result
+}
+
 // GetIssuesByLabel returns issues with a specific label
 func (s *SQLiteStorage) GetIssuesByLabel(ctx context.Context, label string) ([]*types.Issue, error) {
 	rows, err := s.db.QueryContext(ctx, `
