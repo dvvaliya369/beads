@@ -266,6 +266,8 @@ func createExportFunc(ctx context.Context, store storage.Storage, autoCommit, au
 		// Pre-export validation
 		if err := validatePreExport(exportCtx, store, jsonlPath); err != nil {
 			log.log("Pre-export validation failed: %v", err)
+			log.log("Daemon will continue running and retry on next export trigger")
+			log.log("To resolve: run 'bd import' in another terminal to sync the database")
 			return
 		}
 
@@ -446,6 +448,8 @@ func createSyncFunc(ctx context.Context, store storage.Storage, autoCommit, auto
 		// Integrity check: validate before export
 		if err := validatePreExport(syncCtx, store, jsonlPath); err != nil {
 			log.log("Pre-export validation failed: %v", err)
+			log.log("Daemon will continue running and retry on next sync cycle")
+			log.log("To resolve: run 'bd import' in another terminal to sync the database")
 			return
 		}
 

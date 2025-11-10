@@ -24,7 +24,7 @@ func validatePreExport(ctx context.Context, store storage.Storage, jsonlPath str
 		if dbStatErr == nil {
 			// If JSONL is newer, refuse export - caller must import first
 			if jsonlInfo.ModTime().After(dbInfo.ModTime()) {
-				return fmt.Errorf("refusing to export: JSONL is newer than database (import first to avoid data loss)")
+				return fmt.Errorf("refusing to export: JSONL is newer than database (run 'bd import' to sync, then daemon will resume normal operation)")
 			}
 		}
 	}
